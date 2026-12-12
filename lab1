@@ -1,0 +1,98 @@
+// lab1_results.ts - Shortened version with explanations
+
+// Gumagawa ng array na 0..n-1 tapos shinu-shuffle nang random
+function randomIds(n: number): number[] {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]]; // Pinagpapalit ang pwesto ng dalawang elements
+  }
+  return a;
+}
+
+// Pinapatakbo nang 5 beses ang fn at kinukuha ang median time (pang-iwas sa biglaang lag)
+function timeIt(fn: (a: number[]) => boolean, n: number): number {
+  const times: number[] = [];
+  for (let r = 0; r < 5; r++) {
+    const a = randomIds(n); // Bagong shuffled data kada run
+    const start = performance.now(); // Simula ng oras
+    fn(a);
+    times.push(performance.now() - start); // Sine-save ang tagal sa ms
+  }
+  return times.sort((x, y) => x - y)[2]; // Sino-sort at kinukuha ang pang-3 (gitna/median)
+}
+
+// Nested loop: ikinukumpara ang bawat pair -> Theta(n^2)
+const hasDuplicatePairs = (a: number[]): boolean => {
+  for (let i = 0; i < a.length; i++)
+    for (let j = i + 1; j < a.length; j++) if (a[i] === a[j]) return true;
+  return false;
+};
+
+// Sino-sort muna ang kopya bago i-check ang magkatabi -> Theta(n log n)
+const hasDuplicateSorted = (a: number[]): boolean => {
+  const copy = [...a].sort((x, y) => x - y);
+  for (let i = 0; i < copy.length - 1; i++) if (copy[i] === copy[i + 1]) return true;
+  return false;
+};
+
+// Gumagamit ng Set para sa mabilis na lookup -> Theta(n)
+const hasDuplicateSet = (a: number[]): boolean => {
+  const seen = new Set<number>();
+  for (const x of a) {
+    if (seen.has(x)) return true; // Nakita na dati
+    seen.add(x); // Itinatala ang bagong number
+  }
+  return false;
+};
+
+// Gumagamit ng array + .includes() (nag-i-scan ng array sa bawat item) -> Theta(n^2)
+const hasDuplicateIncludes = (a: number[]): boolean => {
+  const seen: number[] = [];
+  for (const x of a) {
+    if (seen.includes(x)) return true;
+    seen.push(x);
+  }
+  return false;
+};
+
+// Kinukwenta ang doubling ratio (ilang beses tumaas kumpara sa nakaraang size)
+const ratio = (curr: number, prev: number) => (prev > 0 ? (curr / prev).toFixed(2) : "—");
+
+function generateReport() {
+  console.log("=== SMALL SIZES (Pairs & Includes) ===\nn\t\tPairs T(n)\tRatio\t\tIncludes T(n)\tRatio");
+  let prevP = 0, prevI = 0, lastP = 0;
+
+  // Test sa maliliit na n dahil mabagal ang Pairs at Includes
+  for (const n of [2000, 4000, 8000, 16000, 32000]) {
+    const tP = timeIt(hasDuplicatePairs, n);
+    const tI = timeIt(hasDuplicateIncludes, n);
+    console.log(`${n}\t\t${tP.toFixed(2)} ms\t\t${ratio(tP, prevP)}\t\t${tI.toFixed(2)} ms\t\t${ratio(tI, prevI)}`);
+    prevP = lastP = tP; // Ina-update ang previous at huling oras ng Pairs
+    prevI = tI; // Ina-update ang previous oras ng Includes
+  }
+
+  console.log("\n=== LARGE SIZES (Sorted & Set) ===\nn\t\tSorted T(n)\tRatio\t\tSet T(n)\tRatio");
+  let prevS = 0, prevSet = 0, lastS = 0, lastSet = 0;
+
+  // Test sa malalaking n dahil mas mabilis ang Sorted at Set
+  for (const n of [250000, 500000, 1000000, 2000000, 4000000]) {
+    const tS = timeIt(hasDuplicateSorted, n);
+    const tSet = timeIt(hasDuplicateSet, n);
+    console.log(`${n}\t${tS.toFixed(2)} ms\t\t${ratio(tS, prevS)}\t\t${tSet.toFixed(2)} ms\t\t${ratio(tSet, prevSet)}`);
+    prevS = lastS = tS;
+    prevSet = lastSet = tSet;
+  }
+
+  // Tinatantya ang oras sa n = 10,000,000 base sa growth rate ng bawat algorithm
+  const predPairsMin = (lastP * Math.pow(10000000 / 32000, 2)) / 1000 / 60; // Quadratic scaling (sa minuto)
+  const predSortedMs = lastS * (10000000 / 4000000) * (Math.log2(10000000) / Math.log2(4000000)); // n log n scaling
+  const predSetMs = lastSet * (10000000 / 4000000); // Linear scaling
+
+  console.log("\n=== PREDICTED TIME FOR n = 10,000,000 ===");
+  console.log(`Pairs  | Base 32,000 (${lastP.toFixed(2)}ms) | ~${predPairsMin.toFixed(1)} mins | Within 1 min? No`);
+  console.log(`Sorted | Base 4,000,000 (${lastS.toFixed(2)}ms) | ~${predSortedMs.toFixed(2)} ms | Within 1 min? Yes`);
+  console.log(`Set    | Base 4,000,000 (${lastSet.toFixed(2)}ms) | ~${predSetMs.toFixed(2)} ms | Within 1 min? Yes`);
+}
+
+generateReport(); // Pinapaandar ang buong script
